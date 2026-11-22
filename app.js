@@ -666,15 +666,14 @@ async function handleEmailModerationFromUrl() {
       method: 'GET',
       credentials: 'omit'
     });
-    try {
-      const data = await res.json();
-      if (data && Array.isArray(data.reviews)) {
-        saveCustomerReviews(data.reviews);
-        renderReviews();
-      } else {
-        await fetchSharedReviews();
-      }
-    } catch (_) {
+    const data = await res.json();
+    if (data && data.ok === false) {
+      throw new Error(data.error || 'Eroare server');
+    }
+    if (data && Array.isArray(data.reviews)) {
+      saveCustomerReviews(data.reviews);
+      renderReviews();
+    } else {
       await fetchSharedReviews();
     }
 
@@ -844,7 +843,7 @@ function renderReviews() {
         const colBorder = (idx % 3 !== 2) ? 'md:border-r' : '';
         const photoHtml = r.photo ? `
           <button type="button" onclick="openReviewLightbox(${idx})" class="mt-4 block overflow-hidden border border-[#1f1f23] hover:border-zinc-500 transition group">
-            <img src="${r.photo}" alt="Poză recenzie ${escapeHtml(r.author)}" class="w-20 h-24 object-cover group-hover:scale-105 transition duration-300" />
+            <img src="${r.photo}" alt="Poză recenzie ${escapeHtml(r.author)}" referrerpolicy="no-referrer" loading="lazy" class="w-20 h-24 object-cover group-hover:scale-105 transition duration-300" />
           </button>
         ` : '';
         return `
@@ -900,8 +899,9 @@ async function submitCustomerReview(event) {
   }
 
   try {
-    await fetch(GAS_WEBAPP_URL, {
+    const res = await fetch(GAS_WEBAPP_URL, {
       method: 'POST',
+      credentials: 'omit',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         _subject: `Recenzie nouă de aprobat PURELIFT (${selectedReviewRating}/5) — ${author}`,
@@ -916,6 +916,10 @@ async function submitCustomerReview(event) {
         reviewObj: newReview
       })
     });
+    const respData = await res.json();
+    if (!respData || respData.ok !== true) {
+      throw new Error((respData && respData.error) || 'Eroare server');
+    }
     document.getElementById('reviewForm')?.reset();
     clearReviewPhoto();
     selectReviewRating(5);
